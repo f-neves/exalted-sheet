@@ -132,6 +132,54 @@ def split_fivefold(charms):
     return out
 
 
+FORM_ID = 'fivefold-shadow-hand-form'
+SHADOW_PALM_ID = 'shadow-palm-invocation'
+
+
+def fivefold_prereqs(charms):
+    """Alternative prerequisites for Fivefold Shadow Hand Style, honouring Share-(Element).
+
+    A practitioner buys only her own element's Apprentice and Adept Gestures. The printed
+    "Prerequisite Charms" line of each kata names the primary element's Adept Gesture, but
+    the Share-(Element) keyword lets someone aspected to a different element learn the kata
+    from a teacher of the primary element, once she has her own Adept Gesture, the Form and
+    both katas of her own element. So a kata has several ways in, one per element it names,
+    and owning everything in any one of them is enough.
+
+    'preAlt' is that list of alternatives: a list of AND-lists, satisfied when any inner
+    list is fully owned. Derived from the data (primary from preIds, shared from Share-X
+    keywords, each element's two katas by their primary), so it tracks any edit upstream.
+    """
+    els = [el.lower() for el in FIVEFOLD_ELEMENTS]
+    adept = {el: f'{el}-adept-gesture' for el in els}
+
+    # Each element's two katas: the katas whose primary (printed) prerequisite is its Adept.
+    katas_of = {el: [] for el in els}
+    for row in charms:
+        if row['id'].endswith('-kata') and row.get('preIds'):
+            primary = row['preIds'][0].replace('-adept-gesture', '')
+            if primary in katas_of:
+                katas_of[primary].append(row['id'])
+
+    def cross_path(el):
+        """Own this element's Adept, the Form and both of this element's katas."""
+        return [adept[el], FORM_ID, *sorted(katas_of[el])]
+
+    for row in charms:
+        cid = row['id']
+        if cid == FORM_ID:
+            row['preAlt'] = [[adept[el]] for el in els]          # any one Adept Gesture
+        elif cid == SHADOW_PALM_ID:
+            row['preAlt'] = [cross_path(el)[1:] for el in els]   # Form + both katas of an element
+        elif cid.endswith('-kata') and row.get('preIds'):
+            primary = row['preIds'][0].replace('-adept-gesture', '')
+            shared = [m.group(1).lower() for m in re.finditer(r'Share-(\w+)', row.get('kw', ''))]
+            alts = [[adept[primary]]]                            # same element: just the Adept
+            alts += [cross_path(el) for el in shared if el in adept]
+            row['preAlt'] = alts
+    return charms
+
+
 def tree_of(set_id, charm):
     """Display name, grouping and linked trait for the tree a charm belongs to."""
     group = titlecase(charm['group']) if charm['group'] else None
@@ -232,6 +280,9 @@ def build(directory):
                     if len(nm) > 6 and nm in low and cid != row['id']]
             if hits:
                 row['preIds'] = sorted(set(hits))
+
+        if sid == 'ma-terrestrial':
+            charms = fivefold_prereqs(charms)
 
         text = {row['id']: row.pop('_text') for row in charms}
         payload = {k: v for k, v in meta.items()}

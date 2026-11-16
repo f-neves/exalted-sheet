@@ -26,6 +26,12 @@ export interface Charm {
   pre?: string;
   /** Prerequisites resolved to charm ids in the same set. */
   preIds?: string[];
+  /**
+   * Alternative prerequisites: a list of AND-lists, satisfied when any one inner list is
+   * fully owned. Used by Fivefold Shadow Hand Style, where Share-(Element) opens more than
+   * one way into a kata. When present, it supersedes preIds for the "missing" check.
+   */
+  preAlt?: string[][];
   /** Source book. */
   src?: string;
   /** Page in the source PDF. */
@@ -157,10 +163,30 @@ export function problemsFor(
   if (ess && (sheet.essence?.v || 0) < ess) {
     out.push({ kind: 'essence', text: `Essence ${ess} (you have ${sheet.essence?.v || 0})` });
   }
-  const missing = (charm.preIds || []).filter((id) => !sheet.owned.has(`${set.id}:${id}`));
-  if (missing.length) {
-    const names = missing.map((id) => set.charms.find((c) => c.id === id)?.n || id);
-    out.push({ kind: 'prereq', text: `${names.join(', ')} first` });
+  const nameOf = (id: string) => set.charms.find((c) => c.id === id)?.n || id;
+  const held = (id: string) => sheet.owned.has(`${set.id}:${id}`);
+
+  if (charm.preAlt?.length) {
+    // Satisfied when any one path is fully owned; otherwise name the gaps in the best path.
+    // The character's element is the one whose Adept Gesture she owns, so a path anchored on
+    // an owned Adept Gesture wins (it is her way in): that keeps the hint on her own element
+    // instead of steering her toward a foreign one. Then fewest missing, then most owned.
+    const anchored = (ids: string[]) => ids.some((id) => id.endsWith('-adept-gesture') && held(id));
+    const paths = charm.preAlt.map((ids) => ({
+      missing: ids.filter((id) => !held(id)), size: ids.length, anchor: anchored(ids),
+    }));
+    const best = paths.sort((a, b) =>
+      (Number(b.anchor) - Number(a.anchor))
+      || (a.missing.length - b.missing.length)
+      || (b.size - b.missing.length) - (a.size - a.missing.length))[0];
+    if (best && best.missing.length) {
+      out.push({ kind: 'prereq', text: `${best.missing.map(nameOf).join(', ')} first` });
+    }
+  } else {
+    const missing = (charm.preIds || []).filter((id) => !held(id));
+    if (missing.length) {
+      out.push({ kind: 'prereq', text: `${missing.map(nameOf).join(', ')} first` });
+    }
   }
   return out;
 }
