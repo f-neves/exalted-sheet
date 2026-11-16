@@ -468,7 +468,10 @@ export function totalXp(S, splat, data) {
   // or it was paid for in some currency the XP budget does not track.
   for (const ch of S.charms?.list || []) {
     if (ch.granted) continue;
-    b.charms += charmCost(ch.category, !!ch.favored, splat);
+    // A per-Charm override replaces the category price; null or absent keeps the price.
+    b.charms += typeof ch.xp === 'number' && Number.isFinite(ch.xp)
+      ? Math.max(0, ch.xp)
+      : charmCost(ch.category, !!ch.favored, splat);
   }
   // Circle initiations are Occult Charms, so they follow the favoured-Occult price.
   b.charms += circlesBought * flatCost('charm', favOccult, splat);

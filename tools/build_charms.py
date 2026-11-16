@@ -64,6 +64,74 @@ def parse_mins(text):
     return out
 
 
+# Fivefold Shadow Hand Style prints two Charms, "(Element) Apprentice Gesture" and
+# "(Element) Adept Gesture", that fold all five elements into one entry each. The sheet
+# wants them as five separate Charms apiece, one per element, so a character can own only
+# the versions they practise and the katas' "<Element> Adept Gesture" prerequisites resolve.
+FIVEFOLD_ELEMENTS = ['Breeze', 'Mist', 'Smoke', 'Forgotten', 'Mountain']
+
+
+def gesture_variants(base, closing_marker, suffix):
+    """One Charm row per element, from a combined "(Element) <suffix>" entry.
+
+    Splits the printed text into the shared intro, each element's bullet and the
+    shared closing paragraph, so every variant reads as a Charm of its own.
+    """
+    bullet = '•'
+    segs = base['_text'].split(bullet)
+    intro = segs[0].strip()
+    bodies = {}
+    order = []
+    for seg in segs[1:]:
+        label, _, body = seg.partition(':')
+        label = re.sub(r'^The\s+', '', label.strip())      # "The Forgotten" -> "Forgotten"
+        bodies[label] = body.strip()
+        order.append(label)
+    closing = ''
+    last = bodies[order[-1]]
+    cut = last.find(closing_marker)
+    if cut != -1:
+        closing = last[cut:].strip()
+        bodies[order[-1]] = last[:cut].strip()
+
+    rows = []
+    for el in FIVEFOLD_ELEMENTS:
+        row = {'id': f'{slug(el)}-{slug(suffix)}', 'n': f'{el} {suffix}', 't': base['t']}
+        if 'min' in base:
+            row['min'] = base['min']
+        for key in ('cost', 'type', 'kw', 'dur'):
+            if key in base:
+                row[key] = base[key]
+        if suffix == 'Adept Gesture':
+            row['pre'] = f'{el} Apprentice Gesture'
+        if 'src' in base:
+            row['src'] = base['src']
+        row['p'] = base['p']
+        prose = f'{intro} {bullet} {el}: {bodies[el]}'
+        if closing:
+            prose += f' {closing}'
+        row['_text'] = prose
+        rows.append(row)
+    return rows
+
+
+def split_fivefold(charms):
+    """Replace the two combined Fivefold Shadow Hand Gestures with their per-element forms."""
+    out = []
+    for row in charms:
+        if row['id'] == 'element-apprentice-gesture':
+            out += gesture_variants(row, 'A practitioner begins', 'Apprentice Gesture')
+        elif row['id'] == 'element-adept-gesture':
+            out += gesture_variants(row, 'A Fivefold Shadow Hand practitioner', 'Adept Gesture')
+        elif row['id'] == 'fivefold-shadow-hand-form':
+            # The Form opens on any one Adept Gesture, so its prerequisite is left as prose
+            # rather than linked: preIds are an AND, which would demand all five.
+            out.append({**row, 'pre': 'Any Adept Gesture'})
+        else:
+            out.append(row)
+    return out
+
+
 def tree_of(set_id, charm):
     """Display name, grouping and linked trait for the tree a charm belongs to."""
     group = titlecase(charm['group']) if charm['group'] else None
@@ -147,6 +215,9 @@ def build(directory):
             row['p'] = c['page']
             row['_text'] = c['text']
             charms.append(row)
+
+        if sid == 'ma-terrestrial':
+            charms = split_fivefold(charms)
 
         # Link prerequisites to charms in the same set, for the "missing prerequisite" note.
         by_name = {}

@@ -84,6 +84,23 @@ export function mountSheet(opts: SheetOpts) {
   const abilityById = (id: string) => DATA.abilities.find((a) => a.id === id);
   const ro = () => !!opts.readOnly;
 
+  /**
+   * Fivefold Shadow Hand once stored both Gestures as one Charm each,
+   * "element-apprentice-gesture" / "element-adept-gesture". They are now five Charms
+   * apiece, one per element, so a saved row's old id is remapped to the element named
+   * at the start of its label (Osir's "Mist Adept Gesture" -> "mist-adept-gesture").
+   * Unknown elements keep the old id and simply lose the rules popover, as before.
+   */
+  const FIVEFOLD_ELEMENTS = ['breeze', 'mist', 'smoke', 'forgotten', 'mountain'];
+  function migrateCharmCid(set: string, cid: string, name: string): string {
+    if (set !== 'ma-terrestrial') return cid;
+    const kind = cid === 'element-apprentice-gesture' ? 'apprentice'
+      : cid === 'element-adept-gesture' ? 'adept' : '';
+    if (!kind) return cid;
+    const el = FIVEFOLD_ELEMENTS.find((e) => name.trim().toLowerCase().startsWith(e));
+    return el ? `${el}-${kind}-gesture` : cid;
+  }
+
   /** How many dots a row draws. A splat may override the shared cap (mortal Essence 3). */
   const dotMax = (kind: string) =>
     (splat().maxRating?.[kind] ?? (RULES.maxRating as any)[kind] ?? 5) as number;
@@ -216,19 +233,25 @@ export function mountSheet(opts: SheetOpts) {
 
     const CATS = new Set(calc.CHARM_CATEGORIES.map((c: any) => c.id));
     st.charms = {
-      list: (Array.isArray(raw.charms?.list) ? raw.charms.list : []).map((c: any) => ({
-        name: String(c?.name ?? ''), favored: !!c?.favored,
-        category: CATS.has(c?.category) ? c.category : 'native',
-        // Granted Charms show on the sheet and cost no XP. Absent on older saves, which
-        // is the right default: everything was paid for before this existed.
-        granted: !!c?.granted,
-        note: String(c?.note ?? ''),
-        // Set here, a charm came from the published lists and can be checked
-        // against its minimums. Absent, it is a free-text row, as before.
-        set: c?.set ? String(c.set) : '',
-        cid: c?.cid ? String(c.cid) : '',
-        tree: c?.tree ? String(c.tree) : '',
-      })),
+      list: (Array.isArray(raw.charms?.list) ? raw.charms.list : []).map((c: any) => {
+        const name = String(c?.name ?? '');
+        const set = c?.set ? String(c.set) : '';
+        return {
+          name, favored: !!c?.favored,
+          category: CATS.has(c?.category) ? c.category : 'native',
+          // Granted Charms show on the sheet and cost no XP. Absent on older saves, which
+          // is the right default: everything was paid for before this existed.
+          granted: !!c?.granted,
+          note: String(c?.note ?? ''),
+          // Set here, a charm came from the published lists and can be checked
+          // against its minimums. Absent, it is a free-text row, as before.
+          set,
+          // Null means "use the category price"; a number overrides it for this Charm.
+          xp: typeof c?.xp === 'number' && Number.isFinite(c.xp) ? Math.max(0, Math.round(c.xp)) : null,
+          cid: c?.cid ? migrateCharmCid(set, String(c.cid), name) : '',
+          tree: c?.tree ? String(c.tree) : '',
+        };
+      }),
     };
     st.combos = (Array.isArray(raw.combos) ? raw.combos : []).map((c: any) => ({
       name: String(c?.name ?? ''), xp: num(c?.xp, 0),
@@ -800,7 +823,7 @@ export function mountSheet(opts: SheetOpts) {
           const tree = set.trees.find((t: any) => t.id === charm.t);
           S.charms.list.push({
             name: charm.n, favored: !!(tree?.trait && favOf(tree.traitKind || 'ability', tree.trait)),
-            category, granted: false, note: '', set: set.id, cid: charm.id, tree: charm.t,
+            category, granted: false, note: '', xp: null, set: set.id, cid: charm.id, tree: charm.t,
           });
         }
         renderCharms();
@@ -812,7 +835,7 @@ export function mountSheet(opts: SheetOpts) {
   function renderCharms() {
     const sp = splat();
     el('charms').innerHTML =
-      `<div class="lrow head"><span style="flex:1">Charm</span><span style="width:11rem">Type</span><span style="width:3.2rem;text-align:center">Fav</span><span style="width:3.6rem;text-align:center" title="Granted: it sits on the sheet and costs no XP">Free</span><span style="width:2.6rem;text-align:right">XP</span><span style="width:1.4rem"></span><span style="width:1.4rem"></span></div>`
+      `<div class="lrow head"><span style="flex:1">Charm</span><span style="width:11rem">Type</span><span style="width:3.2rem;text-align:center">Fav</span><span style="width:3.6rem;text-align:center" title="Granted: it sits on the sheet and costs no XP">Free</span><span style="width:3rem;text-align:right">XP</span><span style="width:2.2rem"></span><span style="width:1.4rem"></span><span style="width:1.4rem"></span></div>`
       + (S.charms.list.length
         ? S.charms.list.map((c: any, i: number) => {
             const short = charmProblems(c);
@@ -820,6 +843,8 @@ export function mountSheet(opts: SheetOpts) {
             const tree = set?.trees.find((t: any) => t.id === c.tree);
             const listed = set?.charms.find((x: any) => x.id === c.cid) || null;
             const isOpen = charmOpen.has(`${c.set}:${c.cid}`);
+            const def = calc.charmCost(c.category, c.favored, sp);
+            const last = S.charms.list.length - 1;
             return `<div class="lrow${short ? ' short' : ''}">`
               + (c.cid
                 ? `<span class="lname listed" title="${esc(set?.name || c.set)}">${esc(c.name)}`
@@ -835,9 +860,15 @@ export function mountSheet(opts: SheetOpts) {
               + ` title="Granted: it sits on the sheet and costs no XP">`
               + `<input type="checkbox" data-chgr="${i}"${c.granted ? ' checked' : ''} /></label>`
               + (c.granted
-                ? `<span class="xpc granted" style="width:2.6rem"`
-                  + ` title="Granted. It would have cost ${calc.charmCost(c.category, c.favored, sp)}.">0</span>`
-                : `<span class="xpc paid" style="width:2.6rem">${calc.charmCost(c.category, c.favored, sp)}</span>`)
+                ? `<span class="xpc granted" style="width:3rem"`
+                  + ` title="Granted. It would have cost ${def}.">0</span>`
+                : `<input class="xpc paid xpc-in" type="number" min="0" step="1" inputmode="numeric"`
+                  + ` data-chxp="${i}" value="${c.xp ?? ''}" placeholder="${def}"`
+                  + ` title="XP cost for this Charm. Leave blank to use the ${def} its category gives." />`)
+              + `<span class="chmove">`
+              + `<button type="button" class="chmv" data-chmove="${i}:-1" title="Move up"${i === 0 ? ' disabled' : ''}>▲</button>`
+              + `<button type="button" class="chmv" data-chmove="${i}:1" title="Move down"${i === last ? ' disabled' : ''}>▼</button>`
+              + `</span>`
               + (c.set && c.cid
                 ? `<button type="button" class="chmore" data-chmore="${i}"`
                   + ` aria-expanded="${isOpen}" title="Show cost, duration and the rules">`
@@ -1233,6 +1264,19 @@ export function mountSheet(opts: SheetOpts) {
       return;
     }
 
+    const chmove = target.closest<HTMLElement>('[data-chmove]');
+    if (chmove) {
+      const [i, dir] = (chmove.dataset.chmove as string).split(':').map(Number);
+      const j = i + dir;
+      const list = S.charms.list;
+      if (j >= 0 && j < list.length) {
+        [list[i], list[j]] = [list[j], list[i]];
+        renderCharms();
+        save();
+      }
+      return;
+    }
+
     const chmore = target.closest<HTMLElement>('[data-chmore]');
     if (chmore) {
       const c = S.charms.list[+(chmore.dataset.chmore as string)];
@@ -1378,6 +1422,11 @@ export function mountSheet(opts: SheetOpts) {
     if (d.chname !== undefined) { S.charms.list[+d.chname].name = t.value; save(); return; }
     if (d.chfav !== undefined) { S.charms.list[+d.chfav].favored = t.checked; renderCharms(); recompute(); return; }
     if (d.chgr !== undefined) { S.charms.list[+d.chgr].granted = t.checked; renderCharms(); recompute(); return; }
+    if (d.chxp !== undefined) {
+      // Blank goes back to the category price; the input is left as typed, not re-rendered.
+      S.charms.list[+d.chxp].xp = t.value.trim() === '' ? null : clamp(Math.round(iv()), 0, 9999);
+      recompute(); return;
+    }
     if (d.cbname !== undefined) { S.combos[+d.cbname].name = t.value; save(); return; }
     if (d.cbxp !== undefined) { S.combos[+d.cbxp].xp = iv(); recompute(); return; }
     if (d.circle !== undefined) { S.sorcery.circles[d.circle] = t.checked; renderSorcery(); recompute(); return; }
@@ -1506,7 +1555,7 @@ export function mountSheet(opts: SheetOpts) {
     'mut-add': () => { S.mutations.push({ name: '', level: RULES.mutationLevels[0], negative: false }); renderOther(); },
     'mf-add': () => { S.meritsFlaws.push({ name: '', points: 1, flaw: false }); renderOther(); },
     'commit-add': () => { S.commitments.push({ name: '', motes: 0 }); renderCommitments(); },
-    'charm-add': () => { S.charms.list.push({ name: '', favored: false, granted: false, note: '' }); renderCharms(); },
+    'charm-add': () => { S.charms.list.push({ name: '', favored: false, granted: false, note: '', xp: null }); renderCharms(); },
     'charm-pick': () => { void pickCharms(); },
     'combo-add': () => { S.combos.push({ name: '', xp: 0 }); renderCharms(); },
     'spell-add': () => {

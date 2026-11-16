@@ -312,6 +312,24 @@
   /* A granted Charm still shows a number, so the column stays a column; it is just
      struck through, which reads as "priced, then waived" rather than "free item". */
   .xpc.granted { color: var(--ink-soft); text-decoration: line-through; opacity: .75; }
+  /* The XP column, editable: blank shows the category price as a faint placeholder. */
+  .xpc-in {
+    width: 3rem; flex: none; font-family: 'Cinzel'; font-size: .72rem; text-align: right;
+    color: var(--accent-strong); background: transparent; border: 1px solid transparent;
+    border-bottom-color: var(--rule); border-radius: 0; padding: .1rem .15rem;
+  }
+  .xpc-in::placeholder { color: var(--ink-soft); opacity: .55; font-style: italic; }
+  .xpc-in:hover { border-color: var(--panel-border); }
+  .xpc-in:focus { border-color: var(--accent); border-radius: 4px; box-shadow: none; }
+
+  /* Reorder arrows: a stacked pair that nudges a Charm up or down the list. */
+  .chmove { flex: none; display: inline-flex; flex-direction: column; width: 2.2rem; line-height: 1; }
+  .chmv {
+    background: none; border: none; cursor: pointer; color: var(--ink-soft);
+    font-size: .62rem; line-height: 1; padding: 0; height: .8rem;
+  }
+  .chmv:hover { color: var(--accent); }
+  .chmv:disabled { opacity: .25; cursor: default; }
 
   .specbtn { background: none; border: none; cursor: pointer; font-size: .7rem; color: var(--gold); opacity: .3; padding: 0 .1rem; line-height: 1; flex: none; font-family: system-ui, 'Segoe UI Symbol', sans-serif; }
   .specbtn:hover, .specbtn.has { opacity: 1; }
