@@ -422,6 +422,19 @@ export function mountSheet(opts: SheetOpts) {
     }
     el('caste-info').innerHTML = info;
 
+    // The caste's anima power, shown beside the Anima Banner field. Castes whose
+    // printed text has not been entered yet say so instead of staying silent.
+    const animaBox = el('anima-info');
+    if (hasCaste) {
+      const power = caste?.animaPower;
+      animaBox.innerHTML = `<b>${esc(caste?.name || '')} anima power</b> · `
+        + (power ? esc(power) : '<span class="pending">not entered yet (printed text missing from the books on hand)</span>')
+        + (sp.animaPowerSource ? `<small>Source: ${esc(sp.animaPowerSource)}</small>` : '');
+      animaBox.hidden = false;
+    } else {
+      animaBox.hidden = true;
+    }
+
     const marks = (kind: string) => {
       const cfg = calc.favoredConfig(sp, kind, S.caste);
       const canFavor = !!cfg && (cfg.picks > 0 || (cfg.always || []).length > 0);

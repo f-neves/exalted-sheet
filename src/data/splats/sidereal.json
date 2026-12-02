@@ -3,7 +3,8 @@
   "name": "Sidereal",
   "order": 4,
   "verified": true,
-  "_todo": "XP costs copied from the Solar table pending your cost sheet. Pools and castes are canonical 2e.",
+  "_todo": "XP costs copied from the Solar table pending your cost sheet. Pools are canonical 2e; castes and anima powers were checked against the Manual of Exalted Power: Sidereals.",
+  "animaPowerSource": "Manual of Exalted Power: Sidereals, Chapter Four (Castes)",
 
   "casteLabel": "Caste",
   "casteKind": "ability",
@@ -14,11 +15,11 @@
   "accentSoft": "#5c4a86",
 
   "castes": [
-    { "id": "journeys", "name": "Journeys", "traits": ["resistance", "ride", "sail", "survival", "thrown"] },
-    { "id": "serenity", "name": "Serenity", "traits": ["craft", "dodge", "linguistics", "performance", "socialize"] },
-    { "id": "battles",  "name": "Battles",  "traits": ["archery", "integrity", "melee", "presence", "war"] },
-    { "id": "secrets",  "name": "Secrets",  "traits": ["investigation", "larceny", "lore", "occult", "stealth"] },
-    { "id": "endings",  "name": "Endings",  "traits": ["athletics", "awareness", "bureaucracy", "martial-arts", "medicine"] }
+    { "id": "journeys", "animaPower": "Lesser Sign of Mercury, 10 motes, reflexive. For one scene, the Sidereal and allies within (Essence x 10) yards triple the distance of their Move and Dash actions (steeds too, while their feet touch the ground). Allies only benefit while they stay within range. With an anima banner of 11 to 15 motes the activation costs 5 motes; at 16+ it costs 1.", "name": "Journeys", "traits": ["resistance", "ride", "sail", "survival", "thrown"] },
+    { "id": "serenity", "animaPower": "Lesser Sign of Venus, 10 motes, reflexive. For one scene, the Sidereal and allies within (Essence x 10) yards add (Essence) automatic successes to all Performance rolls. Allies only benefit while they stay within range. With an anima banner of 11 to 15 motes the activation costs 5 motes; at 16+ it costs 1.", "name": "Serenity", "traits": ["craft", "dodge", "linguistics", "performance", "socialize"] },
+    { "id": "battles", "animaPower": "Lesser Sign of Mars, 10 motes, reflexive. For one scene, the Sidereal and allies within (Essence x 10) yards reduce the damage they suffer from each attack by one health level, applied in Step 10 of attack resolution. Allies only benefit while they stay within range. With an anima banner of 11 to 15 motes the activation costs 5 motes; at 16+ it costs 1.",  "name": "Battles",  "traits": ["archery", "athletics", "melee", "presence", "war"] },
+    { "id": "secrets", "animaPower": "Lesser Sign of Jupiter, 10 motes, reflexive. For one scene, the Sidereal and allies within (Essence x 10) yards are immune to mind-reading and to mental attacks from opponents of lower Essence than the Sidereal; against any other opponent they add (Essence) to their Mental DV. Allies only benefit while they stay within range. With an anima banner of 11 to 15 motes the activation costs 5 motes; at 16+ it costs 1.",  "name": "Secrets",  "traits": ["investigation", "larceny", "lore", "occult", "stealth"] },
+    { "id": "endings", "animaPower": "Lesser Sign of Saturn, 10 motes, reflexive. For one scene, the Sidereal and allies within (Essence x 10) yards add one level of damage to every attack they make, applied in Step 10 after damage is rolled (no effect on an attack that would otherwise inflict no levels). Allies only benefit while they stay within range. With an anima banner of 11 to 15 motes the activation costs 5 motes; at 16+ it costs 1.",  "name": "Endings",  "traits": ["awareness", "bureaucracy", "integrity", "martial-arts", "medicine"] }
   ],
 
   "floors": {

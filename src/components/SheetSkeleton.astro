@@ -80,6 +80,7 @@
   <label>Notes<textarea class="txt" data-id="notes" rows="2"></textarea></label>
 </div>
 <div class="caste-info" id="caste-info"></div>
+<div class="anima-info" id="anima-info" hidden></div>
 
 <h2 class="barh">Attributes <small id="attr-hint"></small></h2>
 <div class="cols3" id="attrs"></div>
@@ -235,6 +236,10 @@
   .caste-info { font-size: .84rem; color: var(--ink-soft); margin: 0 0 .8rem; line-height: 1.45; }
   .caste-info b { font-family: 'Cinzel'; color: var(--accent-strong); font-weight: 600; }
   .caste-info .todo { color: var(--danger); }
+  .anima-info { font-size: .84rem; color: var(--ink-soft); margin: 0 0 .8rem; line-height: 1.45; border-left: 3px solid var(--accent); padding: .1rem 0 .1rem .7rem; }
+  .anima-info b { font-family: 'Cinzel'; color: var(--accent-strong); font-weight: 600; }
+  .anima-info small { display: block; opacity: .75; font-size: .74rem; }
+  .anima-info .pending { font-style: italic; }
 
   /* ---------- section headers ---------- */
   h2.barh {

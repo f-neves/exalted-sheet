@@ -31,12 +31,17 @@
   "accent": "#e0a83c",
   "accentSoft": "#8a6416",
 
+  "animaPowerSource": "Scroll of Errata 2.5 (pp. 19-20); core book text not on hand",
   "castes": [
-    { "id": "dawn",     "name": "Dawn",     "traits": ["archery", "martial-arts", "melee", "thrown", "war"] },
-    { "id": "zenith",   "name": "Zenith",   "traits": ["integrity", "performance", "presence", "resistance", "survival"] },
-    { "id": "twilight", "name": "Twilight", "traits": ["craft", "investigation", "lore", "medicine", "occult"] },
+    { "id": "dawn",     "animaPower": "Spend 5 motes to appear glorious and terrifying until the end of the scene. Opponents who attack or oppose her take a -1 external penalty on attack rolls (an unnatural Emotion effect; ignoring it costs 5 Willpower for the rest of the scene). Coordinating attacks against her is 2 harder, her DVs rise by 2, she is immune to fear-based Emotion effects, and mass combat units take -2 on rout checks she causes.",
+      "name": "Dawn",     "traits": ["archery", "martial-arts", "melee", "thrown", "war"] },
+    { "id": "zenith",   "animaPower": "Adds 1 die to minimum damage with the anima effect (replaces the Essence dice of the printed power). The rest of the printed power is in the core book.",
+      "name": "Zenith",   "traits": ["integrity", "performance", "presence", "resistance", "survival"] },
+    { "id": "twilight", "animaPower": "Spend 5 motes to perceive Essence through the anima: add (Essence) automatic successes to (Intelligence + Occult) rolls to identify or analyze a Charm and to (Perception + Awareness) rolls to notice magic, and +3 to Dodge MDV against unnatural Illusions. Applies automatically once 11+ motes of Peripheral Essence are spent.",
+      "name": "Twilight", "traits": ["craft", "investigation", "lore", "medicine", "occult"] },
     { "id": "night",    "name": "Night",    "traits": ["athletics", "awareness", "dodge", "larceny", "stealth"] },
-    { "id": "eclipse",  "name": "Eclipse",  "traits": ["bureaucracy", "linguistics", "ride", "sail", "socialize"] }
+    { "id": "eclipse",  "animaPower": "Can learn foreign Charms (other Exalted types, Martial Arts) as if native. Every prerequisite must still be bought first, and Solar Mirror Charms can stand in for Abyssal ones. A foreign Permanent Charm needs no committed 2m surcharge.",
+      "name": "Eclipse",  "traits": ["bureaucracy", "linguistics", "ride", "sail", "socialize"] }
   ],
 
   "floors": {

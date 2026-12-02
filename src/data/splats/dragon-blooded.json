@@ -18,12 +18,16 @@
   "accent": "#5fa87d",
   "accentSoft": "#356b4d",
 
+  "animaPowerSource": "Scroll of Errata 2.5 and the Terrestrial Charm texts; the printed aspect powers are in the core book, not on hand",
   "castes": [
     { "id": "air",   "name": "Air",   "traits": ["linguistics", "lore", "occult", "stealth", "thrown"],          "accent": "#a8c8e8" },
     { "id": "earth", "name": "Earth", "traits": ["awareness", "craft", "integrity", "resistance", "war"],        "accent": "#b09070" },
-    { "id": "fire",  "name": "Fire",  "traits": ["athletics", "dodge", "melee", "presence", "socialize"],        "accent": "#e07a4a" },
-    { "id": "water", "name": "Water", "traits": ["bureaucracy", "investigation", "larceny", "martial-arts", "sail"], "accent": "#4a9ec0" },
-    { "id": "wood",  "name": "Wood",  "traits": ["archery", "medicine", "performance", "ride", "survival"],      "accent": "#7db054" }
+    { "id": "fire",  "animaPower": "Immune to natural fires while the anima flares.",
+      "name": "Fire",  "traits": ["athletics", "dodge", "melee", "presence", "socialize"],        "accent": "#e07a4a" },
+    { "id": "water", "animaPower": "Complete freedom of movement in and on water.",
+      "name": "Water", "traits": ["bureaucracy", "investigation", "larceny", "martial-arts", "sail"], "accent": "#4a9ec0" },
+    { "id": "wood",  "animaPower": "Skin-to-skin contact poisons: Damage (Essence)L per action, Toxicity (Essence), no Tolerance, Penalty -(Essence / 2), one dose per action to each victim.",
+      "name": "Wood",  "traits": ["archery", "medicine", "performance", "ride", "survival"],      "accent": "#7db054" }
   ],
 
   "floors": {

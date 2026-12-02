@@ -17,16 +17,20 @@
   "accent": "#7fc04a",
   "accentSoft": "#4a7028",
 
+  "animaPowerSource": "Scroll of Errata 2.5, where it extends the Solar powers to Infernals",
   "castes": [
-    { "id": "slayer",     "name": "Slayer",     "yozi": "Malfeas",
+    { "id": "slayer",     "animaPower": "Same as the Solar Dawn power: Spend 5 motes to appear glorious and terrifying until the end of the scene. Opponents who attack or oppose her take a -1 external penalty on attack rolls (an unnatural Emotion effect; ignoring it costs 5 Willpower for the rest of the scene). Coordinating attacks against her is 2 harder, her DVs rise by 2, she is immune to fear-based Emotion effects, and mass combat units take -2 on rout checks she causes.",
+      "name": "Slayer",     "yozi": "Malfeas",
       "traits": ["archery", "martial-arts", "melee", "thrown", "war"] },
     { "id": "malefactor", "name": "Malefactor", "yozi": "Cecelyne",
       "traits": ["integrity", "performance", "presence", "resistance", "survival"] },
-    { "id": "defiler",    "name": "Defiler",    "yozi": "She Who Lives In Her Name",
+    { "id": "defiler",    "animaPower": "Same as the Solar Twilight power: Spend 5 motes to perceive Essence through the anima: add (Essence) automatic successes to (Intelligence + Occult) rolls to identify or analyze a Charm and to (Perception + Awareness) rolls to notice magic, and +3 to Dodge MDV against unnatural Illusions. Applies automatically once 11+ motes of Peripheral Essence are spent.",
+      "name": "Defiler",    "yozi": "She Who Lives In Her Name",
       "traits": ["craft", "investigation", "lore", "medicine", "occult"] },
     { "id": "scourge",    "name": "Scourge",    "yozi": "Adorjan",
       "traits": ["athletics", "awareness", "dodge", "larceny", "stealth"] },
-    { "id": "fiend",      "name": "Fiend",      "yozi": "The Ebon Dragon",
+    { "id": "fiend",      "animaPower": "Same as the Solar Eclipse power: Can learn foreign Charms (other Exalted types, Martial Arts) as if native. Every prerequisite must still be bought first, and Solar Mirror Charms can stand in for Abyssal ones. A foreign Permanent Charm needs no committed 2m surcharge.",
+      "name": "Fiend",      "yozi": "The Ebon Dragon",
       "traits": ["bureaucracy", "linguistics", "ride", "sail", "socialize"] }
   ],
 
