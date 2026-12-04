@@ -77,6 +77,8 @@
 
   "sorcery": {
     "favoredAbility": "occult",
+    "_doc": "Mortals have no Charms, so there is no initiation Charm and no free first spell: every spell is paid.",
+    "initiation": false,
     "circles": [
       { "id": "terrestrial", "name": "Terrestrial Circle Sorcery", "kind": "sorcery" }
     ]

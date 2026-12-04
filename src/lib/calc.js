@@ -321,19 +321,38 @@ export function woundPenalty(levels, damageTaken) {
  * ------------------------------------------------------------------ */
 
 /**
+ * Whether this type enters a circle by buying its initiation Charm. Exalts do, and the
+ * Charm brings the circle's first spell with it. Mortals have no Charms: they pay for
+ * every spell, the first included.
+ */
+export const hasInitiation = (splat) => splat.sorcery?.initiation !== false;
+
+/** The circles initiated, as far as XP is concerned: none for a type without initiation. */
+export function initiatedCircles(sorceryState, splat) {
+  return hasInitiation(splat) ? (sorceryState.circles || {}) : {};
+}
+
+/**
  * Spell XP. Each purchased circle grants its first spell free, so only spells beyond
  * the first in each initiated circle are charged.
+ *
+ * perSpell lines up with sorceryState.spells: what each row costs, with the free one
+ * being the first spell of an initiated circle in the order the sheet lists them.
  */
 export function spellsXp(sorceryState, splat, favoredOccult) {
+  const circles = initiatedCircles(sorceryState, splat);
   const counts = {};
+  const perSpell = [];
   for (const s of sorceryState.spells || []) {
-    if (!s || !s.circle) continue;
+    if (!s || !s.circle) { perSpell.push({ xp: 0, free: false }); continue; }
     counts[s.circle] = (counts[s.circle] || 0) + 1;
+    const free = !!circles[s.circle] && counts[s.circle] === 1;
+    perSpell.push({ xp: free ? 0 : spellCost(s.circle, favoredOccult, splat), free });
   }
   let total = 0;
   const detail = [];
   for (const circle of splat.sorcery?.circles || []) {
-    const bought = !!sorceryState.circles?.[circle.id];
+    const bought = !!circles[circle.id];
     const n = counts[circle.id] || 0;
     const charged = bought ? Math.max(0, n - 1) : n;
     const each = spellCost(circle.id, favoredOccult, splat);
@@ -341,7 +360,7 @@ export function spellsXp(sorceryState, splat, favoredOccult) {
     total += xp;
     if (n || bought) detail.push({ circle: circle.id, name: circle.name, spells: n, free: bought ? Math.min(1, n) : 0, charged, each, xp });
   }
-  return { total, detail };
+  return { total, detail, perSpell };
 }
 
 /* ------------------------------------------------------------------ *
@@ -462,7 +481,7 @@ export function totalXp(S, splat, data) {
 
   const favOccult = isFavored(splat.sorcery?.favoredAbility || 'occult', 'ability', splat, S.caste, picksAbil);
 
-  const circles = S.sorcery?.circles || {};
+  const circles = initiatedCircles(S.sorcery || {}, splat);
   const circlesBought = Object.values(circles).filter(Boolean).length;
   // A granted Charm sits on the sheet and costs nothing: the Storyteller handed it over,
   // or it was paid for in some currency the XP budget does not track.

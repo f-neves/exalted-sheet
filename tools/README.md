@@ -10,6 +10,7 @@ the script at wherever you keep them.
 ```bash
 pip install pymupdf
 python tools/build_charms.py "/path/to/the/pdfs"
+python tools/build_spells.py "/path/to/the/pdfs"   # the two spell lists, into public/spells/
 npm run validate            # proves the generated files still hang together
 ```
 

@@ -9,6 +9,7 @@
  */
 import * as calc from './calc.js';
 import * as charmData from './charms';
+import * as spellData from './spells';
 import { detailHtml } from './charm-detail';
 import { SPLATS, SPLAT_BY_ID, DATA, RULES, BACKGROUNDS, ATTRIBUTE_GROUPS } from './data';
 
@@ -279,7 +280,11 @@ export function mountSheet(opts: SheetOpts) {
     st.sorcery = {
       circles: {},
       spells: (Array.isArray(raw.sorcery?.spells) ? raw.sorcery.spells : [])
-        .map((s: any) => ({ name: String(s?.name ?? ''), circle: String(s?.circle ?? '') }))
+        .map((s: any) => ({
+          name: String(s?.name ?? ''), circle: String(s?.circle ?? ''),
+          // Taken from a published list: which list and which entry, for its rules text.
+          ...(s?.set && s?.sid ? { set: String(s.set), sid: String(s.sid) } : {}),
+        }))
         .filter((s: any) => validCircles.has(s.circle)),
     };
     for (const id of validCircles) st.sorcery.circles[id as string] = !!raw.sorcery?.circles?.[id as string];
@@ -909,34 +914,116 @@ export function mountSheet(opts: SheetOpts) {
   function renderSorcery() {
     const sp = splat();
     const favOccult = favOf('ability', sp.sorcery.favoredAbility);
-    const detail = calc.spellsXp(S.sorcery, sp, favOccult).detail;
+    const { detail, perSpell } = calc.spellsXp(S.sorcery, sp, favOccult);
     const byCircle = Object.fromEntries(detail.map((d: any) => [d.circle, d]));
+    // Exalts enter a circle with an initiation Charm, which brings the first spell;
+    // mortals have no Charms and pay for every spell.
+    const initiation = calc.hasInitiation(sp);
 
     const charmCost = calc.flatCost('charm', favOccult, sp);
     el('circles').innerHTML = sp.sorcery.circles.map((c: any) => {
       const d = byCircle[c.id];
       const each = calc.spellCost(c.id, favOccult, sp);
-      const bought = !!S.sorcery.circles[c.id];
+      const bought = initiation && !!S.sorcery.circles[c.id];
       const spellXp = d ? d.xp : 0;
+      const n = d ? d.spells : 0;
+      const how = !initiation
+        ? `no Charm · ${n} spell(s) × ${each} xp, the first included`
+        : bought
+          ? `initiation Charm ${charmCost}, first spell included · then ${each} xp each`
+          : `initiation Charm ${charmCost} · spells ${each} xp`;
       return `<div class="lrow">`
-        + `<label class="lname" style="display:flex;align-items:center;gap:.4rem">`
-        + `<input type="checkbox" data-circle="${c.id}"${bought ? ' checked' : ''} />`
-        + `<span>${esc(c.name)}</span></label>`
+        + (initiation
+          ? `<label class="lname" style="display:flex;align-items:center;gap:.4rem"`
+            + ` title="Initiation into this circle is a Charm, and it brings the circle's first spell">`
+            + `<input type="checkbox" data-circle="${c.id}"${bought ? ' checked' : ''} />`
+            + `<span>${esc(c.name)}</span></label>`
+          : `<span class="lname">${esc(c.name)}</span>`)
         + `<span class="lbl">${esc(c.kind)}</span>`
-        + `<span class="xpc">${bought ? `Charm ${charmCost} · ` : ''}${d ? d.spells : 0} spell(s) × ${each} xp`
-        + `${bought ? ' · first free' : ''}</span>`
+        + `<span class="xpc">${how}</span>`
         + `<span class="xpc paid" style="width:3rem">${(bought ? charmCost : 0) + spellXp}</span></div>`;
     }).join('');
 
+    const circleName = (id: string) => sp.sorcery.circles.find((c: any) => c.id === id)?.name || id;
     el('spells').innerHTML = S.sorcery.spells.length
-      ? S.sorcery.spells.map((s: any, i: number) => `<div class="lrow">`
-          + `<input class="lname" data-spname="${i}" value="${esc(s.name)}" placeholder="Spell name" />`
-          + `<select class="lsel" data-spcircle="${i}">`
-          + sp.sorcery.circles.map((c: any) =>
-              `<option value="${c.id}"${c.id === s.circle ? ' selected' : ''}>${esc(c.name)}</option>`).join('')
-          + `</select>`
-          + `<button type="button" class="rowx" data-del="spell:${i}" title="Remove">×</button></div>`).join('')
+      ? S.sorcery.spells.map((s: any, i: number) => {
+          const listed = s.set && s.sid;
+          const set = listed ? spellData.cached(s.set) : null;
+          const entry = set?.spells.find((x) => x.id === s.sid) || null;
+          const isOpen = listed && spellOpen.has(`${s.set}:${s.sid}`);
+          const short = !initiation || S.sorcery.circles[s.circle] ? '' : `the ${circleName(s.circle)} initiation Charm`;
+          const cost = perSpell[i] || { xp: 0, free: false };
+          return `<div class="lrow${short ? ' short' : ''}">`
+            + (listed
+              ? `<span class="lname listed">${esc(s.name)}<small>${esc(entry?.cost || '')}</small></span>`
+                + `<span class="lsel lbl" style="width:auto">${esc(circleName(s.circle))}</span>`
+              : `<input class="lname" data-spname="${i}" value="${esc(s.name)}" placeholder="Spell name" />`
+                + `<select class="lsel" data-spcircle="${i}">`
+                + sp.sorcery.circles.map((c: any) =>
+                    `<option value="${c.id}"${c.id === s.circle ? ' selected' : ''}>${esc(c.name)}</option>`).join('')
+                + `</select>`)
+            + (listed
+              ? `<button type="button" class="chmore" data-spmore="${i}" aria-expanded="${!!isOpen}"`
+                + ` title="Show cost, target and the rules">${isOpen ? '▾' : '▸'}</button>`
+              : `<span class="chmore" aria-hidden="true"></span>`)
+            + (cost.free
+              ? `<span class="xpc granted" style="width:3rem" title="Comes with the circle's initiation Charm">free</span>`
+              : `<span class="xpc paid" style="width:3rem">${cost.xp}</span>`)
+            + `<button type="button" class="rowx" data-del="spell:${i}" title="Remove">×</button>`
+            + (short ? `<div class="rowwarn">needs ${esc(short)}</div>` : '')
+            + (isOpen && entry
+              ? spellData.spellDetailHtml(entry, set, circleName(s.circle), spellProse(s.set, s.sid),
+                  'sheet-detail')
+              : '')
+            + `</div>`;
+        }).join('')
       : '<div class="empty">No spells yet.</div>';
+  }
+
+  /** Spell rows opened on the sheet, as "setId:spellId". Not saved, like charmOpen. */
+  const spellOpen = new Set<string>();
+  const spellText: Record<string, Record<string, string>> = {};
+  function spellProse(setId: string, sid: string): string | undefined {
+    if (!(setId in spellText)) {
+      spellText[setId] = {};
+      spellData.loadText(setId)
+        .then((t) => { spellText[setId] = t; if (spellOpen.size) renderSorcery(); })
+        .catch(() => {});
+    }
+    return spellText[setId][sid];
+  }
+
+  /** Spell keys taken from the published lists, as "setId:spellId". */
+  const ownedSpells = () => new Set<string>(S.sorcery.spells.filter((s: any) => s.set && s.sid)
+    .map((s: any) => `${s.set}:${s.sid}`));
+
+  async function pickSpells() {
+    const { openSpellPicker } = await import('./spell-picker');
+    await openSpellPicker({
+      circles: splat().sorcery?.circles || [],
+      owned: ownedSpells,
+      // A type with no initiation Charm (mortals) is never short of one.
+      initiated: () => (calc.hasInitiation(splat())
+        ? S.sorcery.circles
+        : Object.fromEntries((splat().sorcery?.circles || []).map((c: any) => [c.id, true]))),
+      onToggle: (set, spell, circle, add) => {
+        const key = `${set.id}:${spell.id}`;
+        if (!add) {
+          S.sorcery.spells = S.sorcery.spells.filter((s: any) => `${s.set}:${s.sid}` !== key);
+        } else {
+          S.sorcery.spells.push({ name: spell.n, circle: circle.id, set: set.id, sid: spell.id });
+        }
+        renderSorcery();
+        recompute();
+      },
+    });
+  }
+
+  /** Fetch the lists the sheet's spells come from, so their rows can show the cost. */
+  function warmSpellSets() {
+    for (const id of new Set<string>(S.sorcery.spells.map((s: any) => s.set).filter(Boolean))) {
+      if (!spellData.cached(id)) spellData.loadSet(id).then(() => renderSorcery()).catch(() => {});
+    }
   }
 
   function healthLevels() {
@@ -1290,6 +1377,18 @@ export function mountSheet(opts: SheetOpts) {
       return;
     }
 
+    const spmore = target.closest<HTMLElement>('[data-spmore]');
+    if (spmore) {
+      const s = S.sorcery.spells[+(spmore.dataset.spmore as string)];
+      if (s?.set && s?.sid) {
+        const key = `${s.set}:${s.sid}`;
+        if (spellOpen.has(key)) spellOpen.delete(key); else spellOpen.add(key);
+        spellData.loadSet(s.set).then(renderSorcery).catch(() => renderSorcery());
+        renderSorcery();
+      }
+      return;
+    }
+
     const chmore = target.closest<HTMLElement>('[data-chmore]');
     if (chmore) {
       const c = S.charms.list[+(chmore.dataset.chmore as string)];
@@ -1570,6 +1669,7 @@ export function mountSheet(opts: SheetOpts) {
     'commit-add': () => { S.commitments.push({ name: '', motes: 0 }); renderCommitments(); },
     'charm-add': () => { S.charms.list.push({ name: '', favored: false, granted: false, note: '', xp: null }); renderCharms(); },
     'charm-pick': () => { void pickCharms(); },
+    'spell-pick': () => { void pickSpells(); },
     'combo-add': () => { S.combos.push({ name: '', xp: 0 }); renderCharms(); },
     'spell-add': () => {
       const first = splat().sorcery.circles[0];
@@ -1932,6 +2032,7 @@ export function mountSheet(opts: SheetOpts) {
     booting = false;
     save();
     warmCharmSets();
+    warmSpellSets();
     if (opts.media) {
       try { await mountMedia(opts.media); } catch { /* storage down: the sheet still works */ }
     }

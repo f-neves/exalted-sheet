@@ -284,6 +284,27 @@ const xpFavOccult = Number(await page.$eval('#xpSpent', (e) => e.textContent));
 check('favoring Occult saves 2 on the Charm and 2 on the paid spell', xpSpell2 - xpFavOccult === 4,
       `${xpSpell2} -> ${xpFavOccult}`);
 await page.evaluate(() => document.querySelector('[data-fav="ability:occult"]').click());
+const spellPrices = () => page.$$eval('#spells .lrow .xpc', (ns) => ns.map((n) => n.textContent.trim()));
+check('the spell rows say which one is free and what the others cost',
+      (await spellPrices()).join(',') === 'free,8', (await spellPrices()).join(','));
+
+// Spells from the published lists, the same way as Charms
+await page.click('#spell-pick');
+await page.waitForSelector('.spell-picker [data-spell="assassins-fatal-touch"]', { timeout: 15000 });
+const spellChips = await page.$$eval('.spell-picker .cp-chip', (ns) => ns.map((n) => n.firstChild.textContent.trim()));
+check('the spell picker offers the Solar circles', spellChips.length === 3, spellChips.join(' | '));
+await page.click('.spell-picker [data-spell="assassins-fatal-touch"]');
+await page.click('.spell-picker [data-close]');
+const listedSpell = await page.$$eval('#spells .lrow', (ns) => ns.map((n) => n.textContent).find((t) => t.includes('Assassin')) || '');
+check('a listed spell lands on the sheet with its cost', /Assassin’s Fatal Touch\s*20m/.test(listedSpell), listedSpell);
+check('and is priced as a third Terrestrial spell', (await spellPrices()).join(',') === 'free,8,8',
+      (await spellPrices()).join(','));
+await page.click('#spells [data-spmore="2"]');
+await page.waitForFunction(() => (document.querySelector('#spells .cp-prose')?.textContent || '').length > 80,
+  { timeout: 15000 });
+check('opening it loads its rules text',
+      (await page.$eval('#spells .cp-prose', (e) => e.textContent)).includes('deadly'));
+await page.click('[data-del="spell:2"]');
 await page.click('[data-circle="terrestrial"]');
 
 // Health damage drives the wound penalty into the attack pool
@@ -457,7 +478,8 @@ await new Promise((r) => setTimeout(r, 200));
     name: n.querySelector('.lname')?.textContent || n.querySelector('.lname')?.value || '',
     category: n.querySelector('select')?.value,
     favored: n.querySelector('input[type=checkbox]')?.checked,
-    xp: Number(n.querySelector('.xpc')?.textContent),
+    // A paid row's price is an input (blank means the category price, shown as placeholder).
+    xp: Number(((x) => x?.value || x?.placeholder || x?.textContent)(n.querySelector('.xpc'))),
     warn: n.querySelector('.rowwarn')?.textContent || '',
   })));
   const pick = (name) => p3.evaluate((n) => {
@@ -484,8 +506,9 @@ await new Promise((r) => setTimeout(r, 200));
   check('martial arts follow, Terrestrial before Celestial before Sidereal',
         chips.slice(1, 4).join('|') === 'Terrestrial Martial Arts|Celestial Martial Arts|Sidereal Martial Arts',
         chips.slice(1, 4).join('|'));
-  check('the Solar list holds 488 charms',
-        (await p3.$eval('.cp-count', (e) => e.textContent)) === '488 of 488');
+  // 488 printed entries; the 12 written once as "(Ability)" become 11 x 25 per-Ability rows.
+  check('the Solar list holds 752 charms',
+        (await p3.$eval('.cp-count', (e) => e.textContent)) === '752 of 752');
 
   // A caste ability's charm is favored automatically and costs the favored price.
   await pick('Hungry Tiger Technique');
@@ -521,14 +544,14 @@ await new Promise((r) => setTimeout(r, 200));
   // Search and the availability filter narrow the same list.
   await p3.type('.cp-search', 'tiger');
   await p3.waitForFunction(
-    () => document.querySelector('.cp-count').textContent !== '488 of 488', { timeout: 15000 });
+    () => document.querySelector('.cp-count').textContent !== '752 of 752', { timeout: 15000 });
   const searched = await p3.$eval('.cp-count', (e) => e.textContent);
-  check('search narrows the list', /^[1-9] of 488$/.test(searched), searched);
+  check('search narrows the list', /^[1-9] of 752$/.test(searched), searched);
   await p3.$eval('.cp-search', (n) => { n.value = ''; n.dispatchEvent(new Event('input', { bubbles: true })); });
   await p3.click('.cp-avail');
   const avail = await p3.$eval('.cp-count', (e) => e.textContent);
   check('the availability filter hides what the character cannot take',
-        Number(avail.split(' ')[0]) < 488, avail);
+        Number(avail.split(' ')[0]) < 752, avail);
   check('nothing shown under the filter carries a warning',
         (await p3.$$('.cp-row.warn')).length === 0);
   await p3.click('.cp-avail');
@@ -741,8 +764,9 @@ await new Promise((r) => setTimeout(r, 200));
   check('every exalt card links into the sheet with its type',
         cards.splats.length === 7 && cards.splats.every((h) => /sheet\?splat=[a-z-]+$/.test(h || '')),
         JSON.stringify(cards.splats));
-  check('the page body offers Sheet and Campaigns',
-        cards.ways.length === 2 && /sheet$/.test(cards.ways[0].href) && /campaigns$/.test(cards.ways[1].href),
+  check('the page body offers Sheet, Characters and Campaigns',
+        cards.ways.length === 3 && /sheet$/.test(cards.ways[0].href) && /characters$/.test(cards.ways[1].href)
+          && /campaigns$/.test(cards.ways[2].href),
         JSON.stringify(cards.ways.map((w) => w.href)));
   check('both are explained, not just linked',
         cards.ways.every((w) => w.explained), JSON.stringify(cards.ways.map((w) => w.title)));

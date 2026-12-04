@@ -1,0 +1,25 @@
+{
+ "version": 1,
+ "sets": [
+  {
+   "id": "sorcery",
+   "name": "Sorcery",
+   "count": 168,
+   "circles": {
+    "terrestrial": 90,
+    "celestial": 42,
+    "solar": 36
+   }
+  },
+  {
+   "id": "necromancy",
+   "name": "Necromancy",
+   "count": 107,
+   "circles": {
+    "shadowlands": 43,
+    "labyrinth": 38,
+    "void": 26
+   }
+  }
+ ]
+}

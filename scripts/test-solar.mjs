@@ -127,6 +127,26 @@ for (const favOccult of [false, true]) {
   }
 }
 
+// Each row's own price: the first spell of an initiated circle is the free one.
+{
+  const S = { circles: { terrestrial: true }, spells: [
+    { circle: 'terrestrial' }, { circle: 'celestial' }, { circle: 'terrestrial' }] };
+  const per = calc.spellsXp(S, splat, false).perSpell.map((p) => (p.free ? 'free' : p.xp)).join(',');
+  eq(per, 'free,10,8', 'per-spell prices, first initiated spell free');
+}
+
+// Mortals have no Charms: no initiation, so every spell is paid, the first too, and a
+// circle flag left over from an Exalt sheet charges no Charm.
+{
+  const mortal = read('src/data/splats/mortal.json');
+  const S = { circles: { terrestrial: true }, spells: [{ circle: 'terrestrial' }, { circle: 'terrestrial' }] };
+  eq(calc.spellsXp(S, mortal, false).total, 16, 'mortal pays both Terrestrial spells');
+  eq(calc.spellsXp(S, mortal, false).perSpell.some((p) => p.free), false, 'no free spell for a mortal');
+  const m = { ...dawnBlank(), splat: 'mortal', caste: '', sorcery: S };
+  eq(calc.totalXp(m, mortal, data).breakdown.charms, 0,
+     'a mortal pays no initiation Charm');
+}
+
 /* ---- R15 * 3: specialties ------------------------------------------- */
 for (let n = 0; n <= 6; n++) {
   eq(n * calc.flatCost('specialty', false, splat), xlSpecialty(n), `specialties ×${n}`);
