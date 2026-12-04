@@ -6,6 +6,11 @@
  * prose only when a charm is opened. Everything under public/charms is generated
  * by tools/build_charms.py from the PDFs; nothing here is hand-edited.
  */
+import ABILITIES from '../data/abilities.json';
+import ATTRIBUTES from '../data/attributes.json';
+
+const TRAIT_NAME: Record<string, string> = Object.fromEntries(
+  [...ABILITIES, ...ATTRIBUTES].map((a: any) => [a.id, a.name]));
 
 export interface CharmMin { traits?: Record<string, number>; essence?: number; any?: number }
 
@@ -32,6 +37,9 @@ export interface Charm {
    * one way into a kata. When present, it supersedes preIds for the "missing" check.
    */
   preAlt?: string[][];
+  /** For a Charm written once for every Ability, the printed entry it was made from.
+   *  Its rules text is filed under that id. */
+  base?: string;
   /** Source book. */
   src?: string;
   /** Page in the source PDF. */
@@ -84,9 +92,93 @@ export function loadIndex(): Promise<SetInfo[]> {
   return index;
 }
 
+/**
+ * One Charm per Ability (or Attribute) from each entry printed as "(Ability)".
+ *
+ * The books print an Excellency once, "First (Ability) Excellency", but a character
+ * buys it for one Ability at a time and can own it for several. So every such entry
+ * whose own tree belongs to no trait is written out once per trait tree of the set,
+ * and each copy goes into that trait's tree: "First Resistance Excellency" sits under
+ * Resistance, is favored when Resistance is, and can be owned alongside the Melee one.
+ *
+ * A copy's id is the printed id plus "--<trait>", which is what a sheet stores; its
+ * rules text stays under the printed id (see proseId). Prerequisites follow the copy:
+ * "(Ability) Essence Flow" means this Ability's, and "Any (Ability) Excellency" is met
+ * by any of this Ability's basic Excellencies.
+ */
+const SLOT = /\((Ability|Attribute)\)/g;
+const ORDINALS = ['first', 'second', 'third'];
+
+export function expandPerTrait(set: CharmSet): CharmSet {
+  const traitTrees = new Map<string, Tree>();
+  for (const t of set.trees) {
+    if (t.trait && t.traitKind && !traitTrees.has(t.trait)) traitTrees.set(t.trait, t);
+  }
+  const plainTree = new Set(set.trees.filter((t) => !t.trait).map((t) => t.id));
+  const kindOf = (c: Charm) => (c.n.match(/\((Ability|Attribute)\)/)?.[1] || '').toLowerCase();
+  const templates = set.charms.filter((c) => plainTree.has(c.t) && kindOf(c)
+    && [...traitTrees.values()].some((t) => t.traitKind === kindOf(c)));
+  if (!templates.length) return set;
+
+  const isTemplate = new Set(templates.map((c) => c.id));
+  const basics = templates.filter((c) => !c.pre && ORDINALS.some((o) => c.n.toLowerCase().startsWith(o + ' ')));
+  const basicByOrdinal = (o: string) => basics.find((c) => c.n.toLowerCase().startsWith(o + ' '));
+
+  const copies: Charm[] = [];
+  for (const tree of traitTrees.values()) {
+    const trait = tree.trait!;
+    const name = TRAIT_NAME[trait] || tree.name;
+    const idOf = (id: string) => (isTemplate.has(id) ? `${id}--${trait}` : id);
+    for (const c of templates) {
+      if (kindOf(c) !== tree.traitKind) continue;
+      const copy: Charm = {
+        ...c, id: `${c.id}--${trait}`, n: c.n.replace(SLOT, name), t: tree.id, base: c.id,
+      };
+      if (c.pre) copy.pre = c.pre.replace(SLOT, name);
+      if (c.min?.any) {
+        const { any, ...rest } = c.min;
+        copy.min = { ...rest, traits: { ...(rest.traits || {}), [trait]: any } };
+      }
+      delete copy.preIds;
+      delete copy.preAlt;
+      const low = (c.pre || '').toLowerCase();
+      if (c.preIds?.length) {
+        copy.preIds = c.preIds.map(idOf);
+      } else if (basics.length && /\bany\b/.test(low) && low.includes('excellency')) {
+        copy.preAlt = basics.map((b) => [idOf(b.id)]);
+      } else if (low.includes('excellency')) {
+        // "Second (Ability) Excellency", "First ... or Third (Ability) Excellency": the
+        // Dragon-Blooded print their Excellencies under other names, so match by ordinal.
+        const named = ORDINALS.filter((o) => new RegExp(`\\b${o}\\b`).test(low))
+          .map(basicByOrdinal).filter(Boolean).map((b) => idOf(b!.id));
+        if (named.length > 1 && /\bor\b/.test(low)) copy.preAlt = named.map((id) => [id]);
+        else if (named.length) copy.preIds = named;
+      }
+      copies.push(copy);
+    }
+  }
+  // Charms elsewhere that ask for "Any Melee Excellency" (plus, maybe, other Charms)
+  // now have something to point at: any one of Melee's basic Excellencies.
+  const made = new Set(copies.map((c) => c.id));
+  const traitByName = new Map(Object.entries(TRAIT_NAME).map(([id, n]) => [n.toLowerCase(), id]));
+  const rest = set.charms.filter((c) => !isTemplate.has(c.id)).map((c) => {
+    const m = c.preAlt ? null : (c.pre || '').match(/\bany ([a-z][a-z ]*?) excellency\b/i);
+    const trait = m && traitByName.get(m[1].toLowerCase());
+    const own = trait ? basics.map((b) => `${b.id}--${trait}`).filter((id) => made.has(id)) : [];
+    return own.length ? { ...c, preAlt: own.map((id) => [id, ...(c.preIds || [])]) } : c;
+  });
+  return { ...set, charms: [...copies, ...rest] };
+}
+
+/** Where a Charm's rules text is filed: copies made by expandPerTrait share their
+ *  printed entry's text. Works on a bare id too, for rows saved on a sheet. */
+export const proseId = (c: Charm | string) =>
+  typeof c === 'string' ? c.split('--')[0] : (c.base || c.id);
+
 export function loadSet(id: string): Promise<CharmSet> {
   if (!sets.has(id)) {
     sets.set(id, grab<CharmSet>(`${id}.json`)
+      .then(expandPerTrait)
       .then((set) => { ready.set(id, set); return set; })
       .catch((e) => { sets.delete(id); throw e; }));
   }
@@ -179,7 +271,12 @@ export function problemsFor(
       (Number(b.anchor) - Number(a.anchor))
       || (a.missing.length - b.missing.length)
       || (b.size - b.missing.length) - (a.size - a.missing.length))[0];
-    if (best && best.missing.length) {
+    const owned = paths.some((p) => !p.missing.length);
+    if (!owned && paths.every((p) => p.size === 1) && paths.length > 1) {
+      // "Any Excellency": any one of them will do, so name them all.
+      const names = charm.preAlt.map((ids) => nameOf(ids[0]));
+      out.push({ kind: 'prereq', text: `one of ${names.join(' / ')} first` });
+    } else if (best && best.missing.length) {
       out.push({ kind: 'prereq', text: `${best.missing.map(nameOf).join(', ')} first` });
     }
   } else {

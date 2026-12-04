@@ -26,6 +26,21 @@ That last row is a patch, not a preference: the compiled Sidereal list has 24 of
 Ability trees and silently omits Martial Arts. Without it a Sidereal sheet would be missing
 twelve Charms with no sign that anything was gone.
 
+The Sidereal and Abyssal lists also skip the basic Excellencies: each says in one paragraph
+that they work as they do for Solars and never prints them as Charms. `build_charms.py`
+copies the Solar entries into those sets (the three basic Excellencies for Sidereals; those
+plus Infinite (Ability) Mastery and (Ability) Essence Flow for Abyssals), with the list's own
+rule put in front of the text.
+
+## One Charm per Ability
+
+An entry printed as "(Ability)" or "(Attribute)" stays one row in the JSON. The browser
+writes it out once per trait tree when it loads the set (`expandPerTrait` in
+`src/lib/charms.ts`): "First Resistance Excellency" goes into the Resistance tree, with id
+`<printed id>--resistance`, and its text is read from the printed id. Its prerequisites point
+at the same Ability's copies, "Any (Ability) Excellency" is met by any of the three basic
+ones, and Charms elsewhere that ask for "Any Melee Excellency" are linked to Melee's.
+
 ## How the parsing works
 
 Every one of these PDFs, list or book, lays a charm out the same way:

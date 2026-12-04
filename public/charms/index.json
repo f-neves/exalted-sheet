@@ -14,7 +14,7 @@
    "name": "Abyssal Charms",
    "kind": "native",
    "splat": "abyssal",
-   "count": 222,
+   "count": 227,
    "trees": 25
   },
   {
@@ -30,7 +30,7 @@
    "name": "Sidereal Charms",
    "kind": "native",
    "splat": "sidereal",
-   "count": 164,
+   "count": 167,
    "trees": 26
   },
   {

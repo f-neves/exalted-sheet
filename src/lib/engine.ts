@@ -785,7 +785,7 @@ export function mountSheet(opts: SheetOpts) {
         .then((t) => { charmText[setId] = t; if (charmOpen.size) renderCharms(); })
         .catch(() => {});
     }
-    return charmText[setId][cid];
+    return charmText[setId][charmData.proseId(cid)];
   }
 
   /** Keys of the charms taken from the published lists, as "setId:charmId". */

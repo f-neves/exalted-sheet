@@ -44,8 +44,8 @@ BY_NAME = {a['name'].lower(): ('ability', a['id']) for a in ABILITIES}
 BY_NAME.update({a['name'].lower(): ('attribute', a['id']) for a in ATTRIBUTES})
 
 TRAIT_RE = re.compile(
-    r'\b(' + '|'.join(sorted((re.escape(n) for n in BY_NAME), key=len, reverse=True))
-    + r'|Essence|\(Ability\)|\(Attribute\)|\(Yozi\))\s*(\d+)', re.I)
+    r'(\b(?:' + '|'.join(sorted((re.escape(n) for n in BY_NAME), key=len, reverse=True))
+    + r'|Essence)|\(Ability\)|\(Attribute\)|\(Yozi\))\s*(\d+)', re.I)
 
 
 def parse_mins(text):
@@ -180,6 +180,55 @@ def fivefold_prereqs(charms):
     return charms
 
 
+# The compiled Sidereal list only describes the three basic Excellencies in a paragraph
+# ("they function for Sidereals much as they do for Solars") and never prints them as
+# Charms, so the Sidereal set would have nothing to satisfy "Any (Ability) Excellency".
+# They are copied from the Solar set, with the Sidereal rule put in front of the text.
+BASIC_EXCELLENCIES = ['first-ability-excellencyessence-overwhelming',
+                      'second-ability-excellencyessence-triumphant',
+                      'third-ability-excellencyessence-resurgent']
+SIDEREAL_EXCELLENCY_RULE = (
+    'Sidereals: the three basic Excellencies function for Sidereals much as they do for '
+    'Solars. Essence Overwhelming and Essence Triumphant add dice or bonus successes '
+    '(respectively). A Sidereal, however, cannot add more dice or bonus successes than her '
+    'permanent Essence score. If a Sidereal character suffers a dice-pool penalty, however, '
+    'she may still spend motes with Essence Overwhelming to bring her dice pool back up to '
+    'zero dice before spending an additional number equal to her Essence to add extra dice. '
+    'The Third Excellency, Essence Resurgent, works for Sidereals exactly as it does for '
+    'Solars, except it costs only three motes to activate.')
+
+
+# The Abyssal list does the same, in one sentence, for five of the Solar entries.
+ABYSSAL_BORROWED = BASIC_EXCELLENCIES + ['infinite-ability-mastery', 'ability-essence-flow']
+ABYSSAL_EXCELLENCY_RULE = (
+    'Abyssals: the three basic Excellencies, Infinite (Ability) Mastery and (Ability) Essence '
+    'Flow function exactly for Abyssals as they do for Solars and are Mirrors to each other.')
+
+
+def borrowed_excellencies(solar_rows, ids, tree_id, rule, src):
+    """Solar Excellency entries, as another set's own rows, with that set's rule in front."""
+    by_id = {r['id']: r for r in solar_rows}
+    out = []
+    for cid in ids:
+        row = {k: v for k, v in by_id[cid].items() if k not in ('preIds', 'preAlt')}
+        row['t'] = tree_id
+        row['src'] = src
+        row['p'] = 1
+        row['_text'] = rule + ' ' + row.get('_text', '')
+        out.append(row)
+    return out
+
+
+def sidereal_excellencies(solar_rows, tree_id):
+    """The three basic Excellencies, as the Sidereal set's own rows."""
+    out = borrowed_excellencies(solar_rows, BASIC_EXCELLENCIES, tree_id, SIDEREAL_EXCELLENCY_RULE,
+                                'Corebook; Sidereal Charm list (Modified)')
+    for row in out:
+        if row['id'].startswith('third-'):
+            row['cost'] = '3m'
+    return out
+
+
 def tree_of(set_id, charm):
     """Display name, grouping and linked trait for the tree a charm belongs to."""
     group = titlecase(charm['group']) if charm['group'] else None
@@ -216,7 +265,7 @@ def tree_of(set_id, charm):
 
 def build(directory):
     os.makedirs(OUT, exist_ok=True)
-    index, report = [], []
+    index, report, built = [], [], {}
 
     for meta in SETS:
         sid = meta['id']
@@ -266,6 +315,16 @@ def build(directory):
 
         if sid == 'ma-terrestrial':
             charms = split_fivefold(charms)
+        if sid == 'sidereal':
+            exc = 'excellencies-and-related-charms'
+            at = next(i for i, r in enumerate(charms) if r['t'] == exc)
+            charms[at:at] = sidereal_excellencies(built['solar'], exc)
+        if sid == 'abyssal':
+            exc = 'excellencies-and-related-charms'
+            at = next(i for i, r in enumerate(charms) if r['t'] == exc)
+            charms[at:at] = borrowed_excellencies(built['solar'], ABYSSAL_BORROWED, exc,
+                                                  ABYSSAL_EXCELLENCY_RULE,
+                                                  'Corebook; Abyssal Charm list')
 
         # Link prerequisites to charms in the same set, for the "missing prerequisite" note.
         by_name = {}
@@ -284,6 +343,7 @@ def build(directory):
         if sid == 'ma-terrestrial':
             charms = fivefold_prereqs(charms)
 
+        built[sid] = [dict(row) for row in charms]
         text = {row['id']: row.pop('_text') for row in charms}
         payload = {k: v for k, v in meta.items()}
         payload['trees'] = list(trees.values())

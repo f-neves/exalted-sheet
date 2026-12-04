@@ -6,7 +6,7 @@
  * under the row, because at a table the Storyteller decides, not the sheet.
  */
 import {
-  loadIndex, loadSet, loadText, categoryFor, minsLabel, problemsFor, setsFor,
+  loadIndex, loadSet, loadText, categoryFor, minsLabel, problemsFor, proseId, setsFor,
   type Charm, type CharmSet, type SetInfo,
 } from './charms';
 import { detailHtml, depths, esc, statLine } from './charm-detail';
@@ -211,7 +211,7 @@ export async function openCharmPicker(opts: PickerOpts) {
       problems.length
         ? `<div class="cp-warn">needs ${problems.map((p) => esc(p.text)).join(' · ')}</div>` : '';
     const detail = (charm: Charm) =>
-      detailHtml(charm, set, { traitName: opts.traitName, prose: text?.[charm.id], category });
+      detailHtml(charm, set, { traitName: opts.traitName, prose: text?.[proseId(charm)], category });
 
     let html = '';
     let group: string | null = null;

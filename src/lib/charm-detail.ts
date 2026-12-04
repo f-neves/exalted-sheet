@@ -68,8 +68,15 @@ export function depths(set: CharmSet, treeId: string): Map<string, number> {
     if (out.has(id)) return out.get(id)!;
     if (seen.has(id)) return 0;
     seen.add(id);
-    const pres = (inTree.get(id)?.preIds || []).filter((p) => inTree.has(p));
-    const d = pres.length ? 1 + Math.max(...pres.map((p) => walk(p, seen))) : 0;
+    const c = inTree.get(id);
+    const pres = (c?.preIds || []).filter((p) => inTree.has(p));
+    // With no fixed prerequisites, alternatives ("any Excellency") open after the
+    // shallowest of their paths.
+    const alts = pres.length ? [] : (c?.preAlt || [])
+      .map((path) => path.filter((p) => inTree.has(p))).filter((path) => path.length);
+    const d = pres.length ? 1 + Math.max(...pres.map((p) => walk(p, seen)))
+      : alts.length ? 1 + Math.min(...alts.map((path) => Math.max(...path.map((p) => walk(p, seen)))))
+      : 0;
     out.set(id, d);
     return d;
   };
